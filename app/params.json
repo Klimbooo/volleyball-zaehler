@@ -1,0 +1,27 @@
+{
+  "version": "2026-11-24-finale-tuned",
+  "detectFps": 5,
+  "motionFps": 10,
+  "zoneConf": 0.3,
+  "countConf": 0.4,
+  "zoneX": [
+    -0.5,
+    9.5
+  ],
+  "nearZoneY": [
+    -6.0,
+    -0.3
+  ],
+  "staticWin": 20,
+  "staticRadius": 0.8,
+  "staticFrac": 0.5,
+  "pctWindow": 600,
+  "loPct": 0.4,
+  "hiPct": 0.75,
+  "calmMin": 1.5,
+  "riseWithin": 3.0,
+  "confirmFor": 2,
+  "confirmFrac": 0.6,
+  "readyMinNear": 2,
+  "nearServerFrames": 1
+}

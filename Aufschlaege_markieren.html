@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aufschläge markieren</title>
+<style>
+  :root { --bg:#f6f7f9; --fg:#1d2330; --muted:#667085; --card:#fff; --line:#e3e6eb; --near:#e8590c; --far:#1c7ed6; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14161b; --fg:#e8eaee; --muted:#98a2b3; --card:#1d2027; --line:#2c313a; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width:1200px; margin:0 auto; padding:16px; display:grid; gap:16px; grid-template-columns: 1fr 300px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  video { width:100%; border-radius:8px; background:#000; display:block; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  button { font:inherit; padding:8px 14px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
+  button.near { background:var(--near); color:#fff; border-color:var(--near); font-weight:600; }
+  button.far { background:var(--far); color:#fff; border-color:var(--far); font-weight:600; }
+  kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 5px; font-size:13px; }
+  .muted { color:var(--muted); font-size:13px; }
+  ol { margin:8px 0 0; padding-left:22px; max-height:420px; overflow:auto; }
+  li { padding:2px 0; cursor:pointer; }
+  .tag { display:inline-block; min-width:42px; font-weight:600; }
+  .N { color:var(--near); } .F { color:var(--far); }
+  #flash { position:fixed; inset:auto 0 30px 0; text-align:center; pointer-events:none; opacity:0; transition:opacity .3s; font-size:28px; font-weight:700; }
+  #flash span { padding:8px 22px; border-radius:10px; color:#fff; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>Aufschläge markieren</h1>
+    <div class="muted">Video wählen, abspielen und bei jedem Aufschlag im Moment des Schlags die Taste drücken.</div>
+    <div class="card" style="margin-top:12px">
+      <input type="file" id="file" accept="video/*">
+      <video id="v" controls></video>
+      <div class="row">
+        <button class="near" id="bN">N – naher Aufschlag</button>
+        <button class="far" id="bF">F – ferner Aufschlag</button>
+        <button id="bS">S – Satzende</button>
+        <button id="bU">Rückgängig</button>
+        <label class="muted">Tempo
+          <select id="rate"><option>1</option><option>1.5</option><option selected>2</option><option>3</option></select>
+        </label>
+      </div>
+      <div class="row muted">
+        <span><kbd>N</kbd> nah</span><span><kbd>F</kbd> fern</span><span><kbd>S</kbd> Satzende</span><span><kbd>Leertaste</kbd> Pause</span>
+        <span><kbd>←</kbd>/<kbd>→</kbd> 3 s zurück/vor</span><span><kbd>Entf</kbd> letzte löschen</span>
+      </div>
+    </div>
+  </section>
+  <aside class="card">
+    <strong>Markiert: <span id="count">0</span></strong>
+    <div class="row">
+      <button id="bSave">Als Datei speichern</button>
+      <button id="bCopy">Kopieren</button>
+    </div>
+    <div class="muted" style="margin-top:6px">Klick auf einen Eintrag springt zur Stelle. Wird im Browser zwischengespeichert.</div>
+    <ol id="list"></ol>
+  </aside>
+</main>
+<div id="flash"><span></span></div>
+<script>
+const v = document.getElementById('v'), list = document.getElementById('list');
+let labels = []; let key = 'labels';
+function load() { try { labels = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { labels = []; } render(); }
+function save() { try { localStorage.setItem(key, JSON.stringify(labels)); } catch (e) {} }
+function fmt(t) { const m = Math.floor(t / 60), s = (t % 60).toFixed(1).padStart(4, '0'); return m + ':' + s; }
+function render() {
+  document.getElementById('count').textContent = labels.length;
+  list.innerHTML = '';
+  labels.forEach(l => {
+    const li = document.createElement('li');
+    const name = { N: 'nah', F: 'fern', S: 'Satzende' }[l.side];
+    li.innerHTML = `<span class="tag ${l.side}">${name}</span> ${fmt(l.t)}`;
+    li.onclick = () => { v.currentTime = Math.max(0, l.t - 2); };
+    list.appendChild(li);
+  });
+  list.scrollTop = list.scrollHeight;
+}
+function flash(side) {
+  const f = document.getElementById('flash'), s = f.firstElementChild;
+  s.textContent = { N: 'NAH', F: 'FERN', S: 'SATZENDE' }[side];
+  s.style.background = side === 'N' ? 'var(--near)' : side === 'F' ? 'var(--far)' : '#555';
+  f.style.opacity = 1; clearTimeout(flash.t); flash.t = setTimeout(() => f.style.opacity = 0, 500);
+}
+function mark(side) {
+  if (!v.src) return;
+  labels.push({ t: +v.currentTime.toFixed(2), side });
+  labels.sort((a, b) => a.t - b.t); save(); render(); flash(side);
+}
+function undo() { labels.pop(); save(); render(); }
+document.getElementById('file').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  v.src = URL.createObjectURL(f); key = 'labels:' + f.name; load();
+  v.playbackRate = +document.getElementById('rate').value;
+};
+document.getElementById('rate').onchange = e => v.playbackRate = +e.target.value;
+document.getElementById('bN').onclick = () => mark('N');
+document.getElementById('bF').onclick = () => mark('F');
+document.getElementById('bS').onclick = () => mark('S');
+document.getElementById('bU').onclick = undo;
+function json() { return JSON.stringify(labels.map(l => [l.t, l.side])); }
+document.getElementById('bSave').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([json()], { type: 'application/json' }));
+  a.download = 'aufschlaege.json'; a.click();
+};
+document.getElementById('bCopy').onclick = () => navigator.clipboard.writeText(json());
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  if (k === 'n') mark('N');
+  else if (k === 'f') mark('F');
+  else if (k === 's') mark('S');
+  else if (k === ' ') { e.preventDefault(); v.paused ? v.play() : v.pause(); }
+  else if (k === 'arrowleft') { e.preventDefault(); v.currentTime -= 3; }
+  else if (k === 'arrowright') { e.preventDefault(); v.currentTime += 3; }
+  else if (k === 'delete' || k === 'backspace') { e.preventDefault(); undo(); }
+});
+</script>
+</body>
+</html>

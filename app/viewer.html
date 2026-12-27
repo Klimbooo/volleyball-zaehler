@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1120">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Volleyball Anzeige</title>
+<style>
+  :root { --bg: #0b1120; --fg: #f8fafc; --muted: #94a3b8; --line: #1e293b; --accent: #f59e0b; --btn: #111827; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { min-height: 100vh; display: grid; grid-template-rows: auto 1fr auto; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); gap: 8px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+  .top button { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--btn); color: var(--muted); }
+  .board { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 2vw; }
+  .team { text-align: center; min-width: 0; }
+  .name { font-size: clamp(20px, 5vw, 56px); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .side { font-size: clamp(12px, 2.2vw, 20px); color: var(--muted); }
+  .pts { font-size: clamp(90px, 26vw, 340px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .sets { font-size: clamp(16px, 3.5vw, 36px); color: var(--muted); }
+  .serve { height: 1.4em; font-size: clamp(16px, 3vw, 32px); color: var(--accent); }
+  .colon { font-size: clamp(50px, 14vw, 180px); color: var(--muted); }
+  .adj { display: flex; justify-content: center; gap: 10px; margin-top: 8px; }
+  .adj button { font: inherit; font-size: clamp(18px, 4vw, 28px); font-weight: 700; min-width: 64px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--btn); color: var(--fg); touch-action: manipulation; }
+  .history { text-align: center; color: var(--muted); font-size: clamp(14px, 2.5vw, 24px); }
+  .points { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+  .points button { font: inherit; font-size: clamp(20px, 5vw, 40px); font-weight: 800; padding: 22px 10px; border-radius: 14px; border: 0; color: #fff; touch-action: manipulation; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tA { background: #ea580c !important; } .tB { background: #2563eb !important; }
+  .points button:active, .adj button:active { transform: scale(.97); filter: brightness(1.2); }
+  .tools { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .tools button { font: inherit; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--btn); color: var(--fg); }
+  .toast { position: fixed; left: 50%; top: 44px; transform: translateX(-50%); color: #fff; padding: 10px 18px; border-radius: 10px; font-weight: 700; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 90vw; text-align: center; }
+  .toast.show { opacity: 1; } .toast.ok { background: #16a34a; } .toast.wait { background: #475569; } .toast.err { background: #dc2626; }
+  .banner { position: fixed; inset: 0 0 auto 0; background: #dc2626; color: #fff; text-align: center; padding: 8px; font-weight: 700; }
+  .tools .var { background: #7c3aed; border-color: #7c3aed; font-weight: 800; }
+  /* VAR-Player */
+  #var { position: fixed; inset: 0; background: #000; display: grid; grid-template-rows: auto 1fr auto; z-index: 10; }
+  #var .head { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; color: #fff; gap: 8px; }
+  #var .head button, #var .ctl button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid #334155; background: #111827; color: #fff; touch-action: manipulation; }
+  #var .ctl button.on { background: #7c3aed; border-color: #7c3aed; }
+  #var .view { position: relative; overflow: hidden; touch-action: none; }
+  #var video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; transform-origin: 0 0; }
+  #var .msg { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 20px; text-align: center; padding: 20px; }
+  #var .ctl { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
+  #var input[type=range] { width: 100%; }
+  #var .time { color: #94a3b8; font-variant-numeric: tabular-nums; min-width: 70px; text-align: center; align-self: center; }
+  form { max-width: 360px; margin: 20vh auto; text-align: center; padding: 0 16px; }
+  form input { font: inherit; font-size: 24px; text-transform: uppercase; text-align: center; padding: 10px; width: 100%; border-radius: 8px; border: 1px solid var(--line); background: var(--btn); color: var(--fg); }
+  form button { margin-top: 10px; font: inherit; padding: 10px 18px; border-radius: 8px; border: 0; background: var(--accent); color: #000; font-weight: 700; }
+</style>
+</head>
+<body>
+<form id="ask" hidden>
+  <h2>Spielcode eingeben</h2>
+  <input id="codeIn" maxlength="6" autocomplete="off">
+  <button>Anzeigen</button>
+</form>
+<div class="banner" id="banner" hidden></div>
+<main id="main" hidden>
+  <div class="top">
+    <span id="setNo"></span>
+    <span id="status">verbinde …</span>
+    <button id="btnFlip" title="Links und rechts tauschen, passend zu deinem Platz am Feld">⇄ Anzeige spiegeln</button>
+  </div>
+  <div class="board">
+    <div class="team" id="L">
+      <div class="name"></div><div class="side"></div><div class="serve"></div><div class="pts">0</div><div class="sets"></div>
+      <div class="adj"><button data-cmd="minus" data-pos="L">−1</button><button data-cmd="plus" data-pos="L">+1</button></div>
+    </div>
+    <div class="colon">:</div>
+    <div class="team" id="R">
+      <div class="name"></div><div class="side"></div><div class="serve"></div><div class="pts">0</div><div class="sets"></div>
+      <div class="adj"><button data-cmd="minus" data-pos="R">−1</button><button data-cmd="plus" data-pos="R">+1</button></div>
+    </div>
+  </div>
+  <div>
+    <div class="history" id="hist"></div>
+    <div class="points" id="manualPad" hidden>
+      <button data-cmd="plus" data-pos="L" id="bigL">Punkt</button>
+      <button data-cmd="plus" data-pos="R" id="bigR">Punkt</button>
+    </div>
+    <div class="tools">
+      <button class="var" id="btnVar">🎥 VAR</button>
+      <button data-cmd="undo">↶ Rückgängig</button>
+      <button data-cmd="swap" id="btnSwap">Teams haben Seite gewechselt</button>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<section id="var" hidden>
+  <div class="head">
+    <strong>🎥 VAR – letzte Sekunden</strong>
+    <span class="time" id="vTime"></span>
+    <button id="vClose">✕ Schließen</button>
+  </div>
+  <div class="view" id="vView">
+    <video id="vVideo" playsinline muted></video>
+    <div class="msg" id="vMsg">Fordere Clip an …</div>
+  </div>
+  <div>
+    <div class="ctl"><input type="range" id="vSeek" min="0" max="1" step="0.001" value="0"></div>
+    <div class="ctl">
+      <button id="vBack" title="1 Bild zurück">◀ Bild</button>
+      <button id="vPlay">▶ Abspielen</button>
+      <button id="vFwd" title="1 Bild vor">Bild ▶</button>
+      <button data-rate="1">1×</button><button data-rate="0.5">½×</button><button data-rate="0.25" class="on">¼×</button>
+      <button data-zoom="1" class="on">Zoom 1×</button><button data-zoom="2">2×</button><button data-zoom="4">4×</button>
+      <button id="vShot">📷 Foto speichern</button>
+    </div>
+  </div>
+</section>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script type="module">
+import { Sync } from "./js/sync.js";
+import { importKey, open } from "./js/crypto.js";
+const $ = id => document.getElementById(id);
+const code = (new URLSearchParams(location.search).get("code") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* egal */ } },
+};
+
+function toast(text, kind, ms = 1200) {
+  const t = $("toast"); t.textContent = text; t.className = "toast show " + kind;
+  clearTimeout(t._h); if (ms) t._h = setTimeout(() => t.classList.remove("show"), ms);
+}
+
+if (!code) {
+  $("ask").hidden = false;
+  $("ask").onsubmit = e => { e.preventDefault(); location.search = "?code=" + encodeURIComponent($("codeIn").value.trim().toUpperCase()); };
+} else {
+  $("main").hidden = false;
+  let last = null, lastRx = 0, pending = null, connected = false;
+  let flip = store.get("flip", false);           // false: Kamera-Seite (nah) links
+  const other = t => (t === "A" ? "B" : "A");
+  const teamAt = pos => { if (!last) return null; const near = last.nearTeam, far = other(near); return (pos === "L") !== flip ? near : far; };
+
+  // VAR-Schlüssel aus dem Link (#k=...) – wird nie an einen Server geschickt
+  const keyText = new URLSearchParams(location.hash.slice(1)).get("k") || store.get("key:" + code, null);
+  if (keyText) store.set("key:" + code, keyText);
+  const varKeyP = keyText ? importKey(keyText).catch(() => null) : Promise.resolve(null);
+
+  const sync = new Sync(code, {
+    onVar: msg => onVarMsg(msg),
+    onState: s => {
+      last = s; lastRx = Date.now(); render();
+      if (pending && !s.heartbeat) { clearTimeout(pending.timer); pending = null; toast("✓ übernommen", "ok"); }
+    },
+    onStatus: s => { connected = s === "verbunden"; renderStatus(); },
+  });
+  sync.connect();
+
+  // Befehle: Position (links/rechts) -> Team, dann senden und auf Bestätigung warten
+  let lastTap = 0;
+  document.querySelectorAll("[data-cmd]").forEach(b => (b.onclick = () => {
+    if (Date.now() - lastTap < 500) return; // Doppeltipp-Schutz
+    lastTap = Date.now();
+    if (!last) { toast("Noch keine Verbindung zum Kamera-Handy", "err", 2500); return; }
+    const cmd = { cmd: b.dataset.cmd, team: b.dataset.pos ? teamAt(b.dataset.pos) : undefined, from: "anzeige" };
+    if (!connected) { toast("Keine Internetverbindung – bitte prüfen", "err", 2500); return; }
+    sync.sendCommand(cmd);
+    if (navigator.vibrate) navigator.vibrate(30);
+    toast("sende …", "wait", 0);
+    clearTimeout(pending && pending.timer);
+    pending = { sent: Date.now(), timer: setTimeout(() => {
+      pending = null;
+      toast("Kamera-Handy antwortet nicht – ist die App dort offen und im Vordergrund?", "err", 4000);
+    }, 4000) };
+  }));
+
+  $("btnFlip").onclick = () => { flip = !flip; store.set("flip", flip); render(); };
+
+  // Das Kamera-Handy sendet alle 10 s ein Lebenszeichen. Bleibt es aus, ist die App dort pausiert oder offline.
+  function renderStatus() {
+    const silent = last && Date.now() - lastRx > 25000;
+    $("status").textContent = !connected ? "keine Verbindung …" : !last ? "warte auf Kamera-Handy …" : silent ? "Kamera-Handy stumm" : "live";
+    const msg = !connected && last ? "Keine Internetverbindung – Stand evtl. nicht aktuell"
+      : silent ? "Kamera-Handy meldet sich nicht – ist die App dort offen und der Bildschirm an?" : "";
+    $("banner").hidden = !msg; $("banner").textContent = msg;
+  }
+
+  function render() {
+    renderStatus();
+    if (!last) return;
+    const s = last;
+    for (const pos of ["L", "R"]) {
+      const t = teamAt(pos), el = $(pos);
+      el.querySelector(".name").textContent = s.teams[t];
+      el.querySelector(".side").textContent = t === s.nearTeam ? "Kamera-Seite" : "Gegenseite";
+      el.querySelector(".pts").textContent = s.cur[t];
+      el.querySelector(".sets").textContent = "Sätze " + s.setsWon[t];
+      el.querySelector(".serve").textContent = s.serving === t ? "● Aufschlag" : "";
+      const big = $("big" + pos);
+      big.textContent = "Punkt " + s.teams[t];
+      big.classList.toggle("tA", t === "A"); big.classList.toggle("tB", t === "B");
+    }
+    $("setNo").textContent = (s.finished ? "Spiel beendet" : "Satz " + (s.sets.length + 1)) + (s.mode === "manual" ? " · manuell" : " · automatisch");
+    $("manualPad").hidden = s.mode !== "manual" || s.finished;
+    $("hist").textContent = s.sets.map(x => `${x.A}:${x.B}`).join("   ");
+  }
+  setInterval(renderStatus, 2000);
+
+  // ---------- VAR ----------
+  const V = $("vVideo"), WANT = 7, FRAME = 1 / 30;
+  let varReq = null, clipUrl = null, zoom = 1, pan = { x: 0, y: 0 }, rate = 0.25, clipDur = 0;
+  const vMsg = t => { $("vMsg").hidden = !t; $("vMsg").textContent = t || ""; };
+
+  $("btnVar").onclick = async () => {
+    if (!(await varKeyP)) { toast("Für VAR den QR-Code vom Kamera-Handy neu scannen", "err", 3500); return; }
+    if (!last) { toast("Noch keine Verbindung zum Kamera-Handy", "err", 2500); return; }
+    openVar();
+    const id = Math.random().toString(36).slice(2, 10);
+    varReq = { id, parts: [], got: 0, n: 0, timer: setTimeout(() => varFail("Kamera-Handy antwortet nicht – ist die App dort offen?"), 15000) };
+    vMsg("Fordere Clip vom Kamera-Handy an …");
+    sync.sendCommand({ cmd: "var", id, seconds: WANT, from: "anzeige" });
+  };
+
+  async function onVarMsg(msg) {
+    const key = await varKeyP; if (!key || !varReq) return;
+    let m; try { m = await open(key, msg); } catch { return; } // fremder Schlüssel / anderes Spiel
+    const h = m.header; if (h.id !== varReq.id) return;
+    clearTimeout(varReq.timer);
+    varReq.timer = setTimeout(() => varFail("Übertragung abgebrochen – bitte nochmal versuchen"), 20000);
+    if (h.type === "status") vMsg(h.text);
+    if (h.type === "error") varFail(h.text);
+    if (h.type === "chunk") {
+      if (!varReq.parts[h.i]) { varReq.parts[h.i] = m.data; varReq.got++; }
+      varReq.n = h.n;
+      vMsg(`Lade Clip … ${Math.round((varReq.got / h.n) * 100)} %`);
+      if (varReq.got === h.n) {
+        clearTimeout(varReq.timer);
+        const blob = new Blob(varReq.parts, { type: h.mime }); varReq = null;
+        showClip(blob, h.duration, h.want);
+      }
+    }
+  }
+
+  function varFail(text) { if (varReq) clearTimeout(varReq.timer); varReq = null; vMsg("⚠ " + text); }
+
+  function openVar() {
+    $("var").hidden = false; V.removeAttribute("src"); V.load();
+    if (clipUrl) { URL.revokeObjectURL(clipUrl); clipUrl = null; }
+    setZoom(1);
+  }
+  $("vClose").onclick = () => { $("var").hidden = true; V.pause(); if (varReq) clearTimeout(varReq.timer); varReq = null; };
+
+  async function showClip(blob, dur, want) {
+    clipUrl = URL.createObjectURL(blob); V.src = clipUrl;
+    vMsg("Öffne Clip …");
+    const ok = await new Promise(r => {
+      V.addEventListener("loadedmetadata", () => r(true), { once: true });
+      V.addEventListener("error", () => r(false), { once: true });
+    });
+    if (!ok) { vMsg("⚠ Clip konnte auf diesem Gerät nicht abgespielt werden – bitte nochmal VAR drücken"); return; }
+    // Manche Aufnahmen (WebM) kennen ihre Länge nicht -> einmal ans Ende springen, um sie zu ermitteln
+    if (!isFinite(V.duration)) { V.currentTime = 1e6; await new Promise(r => V.addEventListener("seeked", r, { once: true })); }
+    clipDur = isFinite(V.duration) ? V.duration : dur;
+    $("vSeek").max = clipDur;
+    V.currentTime = Math.max(0, clipDur - want);
+    V.playbackRate = rate; vMsg("");
+    V.play().catch(() => {}); updPlay();
+  }
+
+  const updTime = () => { $("vTime").textContent = `−${Math.max(0, clipDur - V.currentTime).toFixed(2)} s`; $("vSeek").value = V.currentTime; };
+  const updPlay = () => { $("vPlay").textContent = V.paused ? "▶ Abspielen" : "⏸ Anhalten"; };
+  V.addEventListener("timeupdate", updTime); V.addEventListener("seeked", updTime);
+  V.addEventListener("play", updPlay); V.addEventListener("pause", updPlay);
+  V.addEventListener("ended", () => { V.currentTime = Math.max(0, clipDur - WANT); });
+  $("vPlay").onclick = () => (V.paused ? V.play() : V.pause());
+  $("vSeek").oninput = e => { V.pause(); V.currentTime = +e.target.value; };
+  $("vBack").onclick = () => { V.pause(); V.currentTime = Math.max(0, V.currentTime - FRAME); };
+  $("vFwd").onclick = () => { V.pause(); V.currentTime = Math.min(clipDur, V.currentTime + FRAME); };
+  document.querySelectorAll("[data-rate]").forEach(b => (b.onclick = () => {
+    rate = +b.dataset.rate; V.playbackRate = rate;
+    document.querySelectorAll("[data-rate]").forEach(x => x.classList.toggle("on", x === b));
+  }));
+
+  // Zoom (Knöpfe) und Verschieben (Ziehen mit dem Finger)
+  function applyZoom() {
+    const vw = $("vView").clientWidth, vh = $("vView").clientHeight;
+    pan.x = Math.min(0, Math.max(vw - vw * zoom, pan.x)); pan.y = Math.min(0, Math.max(vh - vh * zoom, pan.y));
+    V.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`;
+  }
+  function setZoom(z, cx, cy) {
+    const vw = $("vView").clientWidth, vh = $("vView").clientHeight;
+    cx = cx ?? vw / 2; cy = cy ?? vh / 2;
+    const px = (cx - pan.x) / zoom, py = (cy - pan.y) / zoom; // Punkt unter der Mitte festhalten
+    zoom = z; pan = { x: cx - px * z, y: cy - py * z }; applyZoom();
+    document.querySelectorAll("[data-zoom]").forEach(x => x.classList.toggle("on", +x.dataset.zoom === z));
+  }
+  document.querySelectorAll("[data-zoom]").forEach(b => (b.onclick = () => setZoom(+b.dataset.zoom)));
+  let drag = null;
+  $("vView").addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y }; $("vView").setPointerCapture(e.pointerId); });
+  $("vView").addEventListener("pointermove", e => { if (!drag) return; pan.x = drag.px + e.clientX - drag.x; pan.y = drag.py + e.clientY - drag.y; applyZoom(); });
+  $("vView").addEventListener("pointerup", () => (drag = null));
+  $("vView").addEventListener("dblclick", e => { const r = $("vView").getBoundingClientRect(); setZoom(zoom >= 4 ? 1 : zoom * 2, e.clientX - r.left, e.clientY - r.top); });
+
+  // Aktuelles Bild als Foto speichern (volle Auflösung)
+  $("vShot").onclick = () => {
+    if (!V.videoWidth) return;
+    const c = document.createElement("canvas"); c.width = V.videoWidth; c.height = V.videoHeight;
+    c.getContext("2d").drawImage(V, 0, 0);
+    c.toBlob(b => {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(b);
+      a.download = `VAR-${new Date().toISOString().slice(11, 19).replace(/:/g, "-")}.jpg`; a.click();
+    }, "image/jpeg", 0.92);
+  };
+}
+</script>
+</body>
+</html>

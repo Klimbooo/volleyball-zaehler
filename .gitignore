@@ -1,0 +1,13 @@
+# Videos, Spielprotokolle und Trainingsdaten gehören nicht ins Repository (Aufnahmen von Personen)
+*.mp4
+*.mov
+*.webm
+*.jsonl
+*.npy
+*.npz
+*.pkl
+*.pt
+volleyball-protokoll-*.json
+aufschlaege*.json
+VAR-*.jpg
+.netlify/
