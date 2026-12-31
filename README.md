@@ -48,13 +48,13 @@ Hinweise
 
 ## VAR (Videobeweis)
 
-Auf dem Anzeige-Handy **„🎥 VAR“** antippen → das Kamera-Handy schickt die letzten Sekunden als Video
+Auf dem Anzeige-Handy **„VAR“** antippen → das Kamera-Handy schickt die letzten Sekunden als Video
 (volle Auflösung, je nach Verbindung ein paar Sekunden Ladezeit).
 
 - Der Clip startet 7 Sekunden vor dem Antippen in ¼-Zeitlupe.
 - **◀ Bild / Bild ▶**: ein Einzelbild zurück/vor – so den Moment des Aufpralls suchen.
 - **Zoom 2× / 4×** (oder Doppeltipp ins Bild), mit dem Finger verschieben.
-- **📷 Foto speichern**: das aktuelle Bild in voller Auflösung speichern.
+- **Foto speichern**: das aktuelle Bild in voller Auflösung speichern.
 - Die Clips sind **Ende-zu-Ende verschlüsselt**; der Schlüssel steckt nur im QR-Code/Link.
   Wer die Anzeige vor diesem Update geöffnet hat, muss den QR-Code einmal neu scannen.
 - Grenzen: Auf der **nahen** Hälfte gut zu erkennen, auf der fernen ist der Ball im Bild sehr klein.
@@ -63,7 +63,7 @@ Auf dem Anzeige-Handy **„🎥 VAR“** antippen → das Kamera-Handy schickt d
 
 ## Manueller Modus (Trainingsdaten sammeln)
 
-Beim Einrichten „Modus: Manuell“ wählen. Das Kamera-Handy filmt und erkennt wie gewohnt, vergibt aber
+Beim Einrichten bei „Wer zählt?“ **Manuell** wählen. Das Kamera-Handy filmt und erkennt wie gewohnt, vergibt aber
 **keine** Punkte selbst. Stattdessen zeigt das Anzeige-Handy am Feld zwei große Knöpfe
 **„Punkt Team A“ / „Punkt Team B“** und „Rückgängig“.
 

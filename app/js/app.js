@@ -26,6 +26,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* privat/voll */ } },
 };
 const now = () => (sourceKind === "camera" ? performance.now() / 1000 - t0 : video.currentTime);
+const choice = name => document.querySelector(`input[name="${name}"]:checked`).value;
 const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 
 // Bildschirm anlassen; die Sperre geht verloren, wenn die Seite kurz verdeckt war -> neu anfordern
@@ -41,9 +42,21 @@ setInterval(() => { if (sync && match) sync.publishState({ ...publicState(match)
 async function init() {
   params = await (await fetch("params.json", { cache: "no-store" })).json();
   $("teamA").value = store.get("teamA", "Heim"); $("teamB").value = store.get("teamB", "Gast");
-  $("source").onchange = () => { if ($("source").value === "file") $("fileInput").click(); };
+  document.querySelectorAll('input[name="source"]').forEach(el => (el.onchange = () => { if (choice("source") === "file") $("fileInput").click(); }));
+  $("fileInput").onchange = () => { const f = $("fileInput").files[0]; $("fileLabel").textContent = f ? f.name : "Testvideo"; };
+  $("setup").addEventListener("input", renderSetup); renderSetup();
   $("btnStart").onclick = start;
   if (qs.get("auto")) start();
+}
+
+// Teamnamen in Auswahl und Feld-Skizze übernehmen, nahe Hälfte in der Farbe des gewählten Teams
+function renderSetup() {
+  const names = { A: $("teamA").value.trim() || "Team A", B: $("teamB").value.trim() || "Team B" };
+  const near = choice("nearTeam"), far = near === "A" ? "B" : "A";
+  const short = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
+  $("nearA").textContent = names.A; $("nearB").textContent = names.B;
+  $("picNear").textContent = short(names[near], 16); $("picFar").textContent = short(names[far], 11);
+  $("courtPic").dataset.near = near;
 }
 
 async function start() {
@@ -61,7 +74,7 @@ async function start() {
   try {
     if (qs.get("video")) {
       sourceKind = "file"; video.src = qs.get("video");
-    } else if ($("source").value === "file") {
+    } else if (choice("source") === "file") {
       const f = $("fileInput").files[0];
       if (!f) { st.textContent = "Bitte zuerst ein Testvideo auswählen."; $("btnStart").disabled = false; $("fileInput").click(); return; }
       sourceKind = "file"; video.src = URL.createObjectURL(f);
@@ -90,18 +103,21 @@ async function start() {
 function resizeOverlay() {
   const r = $("stage").getBoundingClientRect();
   overlay.width = Math.round(r.width * devicePixelRatio); overlay.height = Math.round(r.height * devicePixelRatio);
+  draw();
 }
 
 // ---------- Kalibrierung ----------
 const CALIB_TEXT = ["1/4: Ecke NAH LINKS antippen", "2/4: Ecke NAH RECHTS antippen", "3/4: Ecke FERN RECHTS antippen", "4/4: Ecke FERN LINKS antippen"];
 function startCalib() {
-  mode = "calib"; $("game").hidden = true; $("calibBar").hidden = false; $("calibHint").hidden = false;
+  mode = "calib"; $("main").classList.remove("running"); $("game").hidden = true; $("calibBar").hidden = false; $("calibHint").hidden = false;
   if (sourceKind === "file") video.pause();
   updateCalibUI();
 }
 function updateCalibUI() {
-  $("calibHint").textContent = calibPts.length < 4 ? CALIB_TEXT[calibPts.length] : "Passt das rote Feld auf die Linien? Dann „fertig“.";
+  $("calibText").textContent = calibPts.length < 4 ? CALIB_TEXT[calibPts.length] : "Passt das rote Feld auf die Linien? Dann „fertig“.";
+  document.querySelectorAll("#calibPic circle").forEach((c, i) => c.setAttribute("class", i < calibPts.length ? "done" : i === calibPts.length ? "next" : ""));
   $("btnCalibDone").disabled = calibPts.length !== 4;
+  draw(); // auch bei angehaltenem Testvideo sofort zeigen
 }
 overlay.addEventListener("pointerdown", e => {
   if (mode !== "calib") return;
@@ -118,7 +134,7 @@ async function finishCalib() {
   court = new Court(calibPts);
   store.set("calib", calibPts.flat());
   motion.setCourt(court);
-  $("calibBar").hidden = true; $("calibHint").hidden = true; $("game").hidden = false;
+  $("calibBar").hidden = true; $("calibHint").hidden = true; $("game").hidden = false; $("main").classList.add("running");
   if (!match) await startMatch();
   engine = new Engine(params, court, onServe);
   mode = "run"; wakeLock();
@@ -165,9 +181,9 @@ async function startMatch() {
   if (resume && resume.code === code && resume.key) { varKeyText = resume.key; varKey = await importKey(varKeyText); }
   else { const k = await newKey(); varKey = k.key; varKeyText = k.text; }
   if (resume && resume.code === code && !qs.get("video")) { match = resume.match; }
-  else match = newMatch({ teamA: $("teamA").value, teamB: $("teamB").value, nearTeam: $("nearTeam").value, bestOf: +$("bestOf").value,
-    mode: qs.get("mode") || $("mode").value });
-  sync = new Sync(code, { onCommand: onRemoteCommand, onStatus: s => ($("netStatus").textContent = s) });
+  else match = newMatch({ teamA: $("teamA").value, teamB: $("teamB").value, nearTeam: choice("nearTeam"), bestOf: +choice("bestOf"),
+    mode: qs.get("mode") || choice("mode") });
+  sync = new Sync(code, { onCommand: onRemoteCommand, onStatus: s => { $("netStatus").textContent = s; $("netStatus").classList.toggle("on", s === "verbunden"); } });
   sync.connect();
   const url = new URL("viewer.html", location.href); url.search = ""; url.searchParams.set("code", code); url.hash = "k=" + varKeyText;
   $("viewerLink").href = url.href; $("viewerLink").textContent = url.href; $("codeLabel").textContent = code;
@@ -222,11 +238,11 @@ function renderScore() {
     const el = $("t" + t);
     el.querySelector(".name").textContent = match.teams[t];
     el.querySelector(".pts").textContent = match.cur[t];
-    el.querySelector(".sets").textContent = `Sätze: ${setsWon(match, t)}` + (match.sets.length ? "  (" + match.sets.map(s => `${s[t]}`).join(", ") + ")" : "");
+    el.querySelector(".sets").textContent = `Sätze ${setsWon(match, t)}` + (match.sets.length ? " (" + match.sets.map(s => `${s[t]}`).join(", ") + ")" : "");
     el.classList.toggle("serving", match.serving === t);
   }
   $("setNo").textContent = match.finished ? "Spiel beendet" : `Satz ${match.sets.length + 1}`;
-  $("sideInfo").textContent = `nah: ${match.teams[match.nearTeam]} · ${match.mode === "manual" ? "manuell" : "automatisch"}`;
+  $("sideInfo").textContent = `${match.teams[match.nearTeam]} auf Kamera-Seite, ${match.mode === "manual" ? "manuell" : "automatisch"}`;
 }
 
 $("btnExport").onclick = () => {
@@ -276,7 +292,8 @@ function draw() {
   const P = ([x, y]) => [x * W, y * H];
   if (mode === "calib") {
     octx.fillStyle = "#ff3b30"; octx.strokeStyle = "#ff3b30"; octx.lineWidth = 3;
-    calibPts.forEach((p, i) => { const [x, y] = P(p); octx.beginPath(); octx.arc(x, y, 8, 0, 7); octx.fill(); octx.font = "bold 20px system-ui"; octx.fillText(String(i + 1), x + 10, y - 10); });
+    const k = devicePixelRatio;
+    calibPts.forEach((p, i) => { const [x, y] = P(p); octx.beginPath(); octx.arc(x, y, 7 * k, 0, 7); octx.fill(); octx.font = `bold ${18 * k}px system-ui`; octx.fillText(String(i + 1), x + 10 * k, y - 10 * k); });
     if (calibPts.length === 4) drawCourt(new Court(calibPts), P);
     return;
   }

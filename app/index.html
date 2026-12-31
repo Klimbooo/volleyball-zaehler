@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f172a">
+<meta name="theme-color" content="#0e1a2e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <title>Volleyball Zähler</title>
@@ -11,81 +11,119 @@
 </head>
 <body>
 <header class="bar">
-  <strong>🏐 Volleyball Zähler</strong>
-  <span id="netStatus" class="pill">offline</span>
+  <span class="brand"><img src="icon.svg" alt="" width="30" height="30"> Volleyball Zähler</span>
+  <span id="netStatus" class="net">offline</span>
 </header>
 
 <!-- 1. Einrichtung -->
 <section id="setup" class="screen">
-  <div class="card">
-    <h2>Spiel einrichten</h2>
-    <label>Team A <input id="teamA" value="Heim"></label>
-    <label>Team B <input id="teamB" value="Gast"></label>
-    <label>Welches Team steht zu Beginn auf der Kamera-Seite (nah)?
-      <select id="nearTeam"><option value="A">Team A</option><option value="B">Team B</option></select>
-    </label>
-    <label>Gewinnsätze
-      <select id="bestOf"><option value="3">2 Gewinnsätze (Best of 3)</option><option value="5">3 Gewinnsätze (Best of 5)</option></select>
-    </label>
-    <label>Modus
-      <select id="mode">
-        <option value="auto">Automatisch – Kamera zählt selbst</option>
-        <option value="manual">Manuell – Punkte am Anzeige-Handy eintippen (sammelt Trainingsdaten)</option>
-      </select>
-    </label>
-    <label>Quelle
-      <select id="source"><option value="camera">Kamera</option><option value="file">Testvideo (Datei)</option></select>
-    </label>
-    <input id="fileInput" type="file" accept="video/*" hidden>
-    <p class="hint">Handy erhöht hinter einer Grundlinie aufstellen, so dass das ganze Feld und 2–3 m hinter der nahen Grundlinie zu sehen sind. Querformat.</p>
-    <button id="btnStart" class="primary">Weiter zur Kalibrierung</button>
-    <p id="loadStatus" class="hint"></p>
+  <h1>Spiel einrichten</h1>
+  <div class="setup">
+    <div class="card">
+      <div class="teams">
+        <label class="tf a"><span>Team A</span><input id="teamA" value="Heim" maxlength="24" autocomplete="off"></label>
+        <label class="tf b"><span>Team B</span><input id="teamB" value="Gast" maxlength="24" autocomplete="off"></label>
+      </div>
+
+      <fieldset>
+        <legend>Wer beginnt auf der Kamera-Seite?</legend>
+        <div class="seg">
+          <label><input type="radio" name="nearTeam" value="A" checked><span id="nearA">Heim</span></label>
+          <label><input type="radio" name="nearTeam" value="B"><span id="nearB">Gast</span></label>
+        </div>
+        <!-- Blick des Kamera-Handys auf das Feld; die nahe Hälfte trägt die Farbe des gewählten Teams -->
+        <svg id="courtPic" viewBox="0 0 320 150" role="img" aria-label="Feld aus Sicht der Kamera">
+          <polygon class="far" points="112,14 208,14 226,48 94,48"/>
+          <polygon class="near" points="94,48 226,48 270,124 50,124"/>
+          <path class="line" d="M112 14H208L270 124H50ZM87.600 59H232.400M100 37H220"/>
+          <path class="net" d="M88 48V34H232V48M88 41H232"/>
+          <text id="picFar" x="160" y="30"></text>
+          <text id="picNear" x="160" y="100"></text>
+          <g class="cam"><rect x="147" y="132" width="26" height="14" rx="3"/><circle cx="160" cy="139" r="4"/></g>
+        </svg>
+      </fieldset>
+    </div>
+
+    <div class="card">
+      <fieldset>
+        <legend>Wer zählt?</legend>
+        <div class="opts">
+          <label><input type="radio" name="mode" value="auto" checked><span><b>Automatisch</b>Die Kamera erkennt die Aufschläge und zählt selbst.</span></label>
+          <label><input type="radio" name="mode" value="manual"><span><b>Manuell</b>Punkte am Anzeige-Handy eintippen. Sammelt Trainingsdaten.</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Gewinnsätze</legend>
+        <div class="seg">
+          <label><input type="radio" name="bestOf" value="3" checked><span>2 (Best of 3)</span></label>
+          <label><input type="radio" name="bestOf" value="5"><span>3 (Best of 5)</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Bildquelle</legend>
+        <div class="seg">
+          <label><input type="radio" name="source" value="camera" checked><span>Kamera</span></label>
+          <label><input type="radio" name="source" value="file"><span id="fileLabel">Testvideo</span></label>
+        </div>
+        <input id="fileInput" type="file" accept="video/*" hidden>
+      </fieldset>
+    </div>
   </div>
+  <p class="hint">Handy im Querformat erhöht hinter einer Grundlinie aufstellen. Das ganze Feld und 2–3 m hinter der nahen Grundlinie müssen im Bild sein.</p>
+  <button id="btnStart" class="primary wide">Weiter zur Kalibrierung</button>
+  <p id="loadStatus" class="hint" role="status"></p>
 </section>
 
 <!-- 2./3. Kalibrierung und Spiel -->
 <section id="main" class="screen" hidden>
-  <div id="stage">
-    <video id="video" playsinline muted></video>
-    <canvas id="overlay"></canvas>
-    <div id="calibHint" class="calib-hint" hidden></div>
-  </div>
-
-  <div id="calibBar" class="row" hidden>
-    <button id="btnCalibReset">Neu antippen</button>
-    <button id="btnCalibDone" class="primary" disabled>Kalibrierung fertig – Spiel starten</button>
+  <div id="stageCol">
+    <div id="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div id="calibHint" class="calib-hint" hidden>
+        <svg id="calibPic" viewBox="0 0 64 44" aria-hidden="true"><path d="M10 36H54L42 8H22Z"/><circle cx="10" cy="36" r="5"/><circle cx="54" cy="36" r="5"/><circle cx="42" cy="8" r="5"/><circle cx="22" cy="8" r="5"/></svg>
+        <span id="calibText"></span>
+      </div>
+    </div>
+    <div id="calibBar" class="row" hidden>
+      <button id="btnCalibReset">Neu antippen</button>
+      <button id="btnCalibDone" class="primary" disabled>Kalibrierung fertig – Spiel starten</button>
+    </div>
   </div>
 
   <div id="game" hidden>
-    <div class="score">
-      <div class="team" id="tA"><div class="name"></div><div class="pts"></div><div class="sets"></div></div>
-      <div class="mid"><div id="setNo"></div><div id="sideInfo" class="hint"></div></div>
-      <div class="team" id="tB"><div class="name"></div><div class="pts"></div><div class="sets"></div></div>
-    </div>
-    <div class="row status"><span id="engStatus" class="pill"></span><span id="perf" class="hint"></span></div>
-    <div class="row">
-      <button data-cmd="plus" data-team="A">+1 A</button>
-      <button data-cmd="minus" data-team="A">−1 A</button>
-      <button data-cmd="undo">Rückgängig</button>
-      <button data-cmd="swap">Seiten tauschen</button>
-      <button data-cmd="minus" data-team="B">−1 B</button>
-      <button data-cmd="plus" data-team="B">+1 B</button>
-    </div>
-    <div class="row">
-      <label class="check"><input type="checkbox" id="chkDebug" checked> Erkennung anzeigen</label>
-      <button id="btnRecalib">Neu kalibrieren</button>
-      <button id="btnExport">Protokoll speichern</button>
-    </div>
-    <div class="card viewer">
-      <div>
-        <strong>Anzeige auf anderem Gerät</strong>
-        <p class="hint">Diesen Link oder QR-Code auf Handy, Tablet oder Fernseher öffnen:</p>
-        <a id="viewerLink" target="_blank" rel="noopener"></a>
-        <p class="hint">Spielcode: <b id="codeLabel"></b></p>
+    <div id="panel">
+      <div class="score">
+        <div class="team a" id="tA"><div class="name"></div><div class="pts"></div><div class="sets"></div></div>
+        <div class="team b" id="tB"><div class="name"></div><div class="pts"></div><div class="sets"></div></div>
       </div>
-      <div id="qr"></div>
+      <div class="info"><strong id="setNo"></strong><span id="sideInfo"></span></div>
+      <div class="fix">
+        <div class="pair"><button data-cmd="minus" data-team="A">−1</button><button data-cmd="plus" data-team="A">+1</button></div>
+        <div class="pair"><button data-cmd="minus" data-team="B">−1</button><button data-cmd="plus" data-team="B">+1</button></div>
+        <button data-cmd="undo">Rückgängig</button>
+        <button data-cmd="swap">Seiten tauschen</button>
+      </div>
+      <div class="status"><span id="engStatus"></span><span id="perf"></span></div>
     </div>
-    <details class="card"><summary>Ereignisse</summary><ol id="events"></ol></details>
+
+    <div id="more">
+      <div class="card share">
+        <div id="qr"></div>
+        <div>
+          <h2>Anzeige auf anderem Gerät</h2>
+          <p class="hint">QR-Code scannen oder Link auf Handy, Tablet oder Fernseher öffnen.</p>
+          <a id="viewerLink" target="_blank" rel="noopener"></a>
+          <p class="hint">Spielcode <b id="codeLabel"></b></p>
+        </div>
+      </div>
+      <div class="card tools">
+        <button id="btnExport">Protokoll speichern</button>
+        <button id="btnRecalib">Neu kalibrieren</button>
+        <label class="check"><input type="checkbox" id="chkDebug" checked> Erkennung im Bild anzeigen</label>
+        <details><summary>Ereignisse</summary><ol id="events"></ol></details>
+      </div>
+    </div>
   </div>
 </section>
 
